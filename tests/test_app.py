@@ -200,6 +200,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
         now = datetime.now(timezone.utc)
 
         class BackfillClient:
+            def is_connected(self):
+                return True
+
             def __init__(self):
                 self.forwarded = []
                 self.messages = [
@@ -291,6 +294,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_reconcile_target_records_native_manual_forwards(self):
         class ReconcileClient:
+            def is_connected(self):
+                return True
+
             async def get_entity(self, _value):
                 return PeerChannel(456)
 
@@ -323,6 +329,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
         now = datetime.now(timezone.utc)
 
         class BackfillClient:
+            def is_connected(self):
+                return True
+
             def __init__(self):
                 self.entities = []
                 self.messages = [
@@ -368,6 +377,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_resolve_source_refreshes_dialogs_for_uncached_private_channel(self):
         class ResolveClient:
+            def is_connected(self):
+                return True
+
             def __init__(self):
                 self.resolve_attempts = 0
                 self.refreshed = False
@@ -399,6 +411,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_empty_backfill_keeps_history_response_shape(self):
         class EmptyBackfillClient:
+            def is_connected(self):
+                return True
+
             async def get_entity(self, value):
                 return PeerChannel(123 if value == "source" else 456)
 
@@ -618,6 +633,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
     async def test_starts_at_unread_cursor_and_forwards_matching_video(self):
         old = datetime.now(timezone.utc) - timedelta(days=2)
         class FakeClient:
+            def is_connected(self):
+                return True
+
             def __init__(self):
                 self.forwarded = []
                 self.read_through = None
@@ -743,6 +761,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
         old = datetime.now(timezone.utc) - timedelta(days=2)
 
         class FakeClient:
+            def is_connected(self):
+                return True
+
             def __init__(self):
                 self.entities = []
                 self.forwarded = []

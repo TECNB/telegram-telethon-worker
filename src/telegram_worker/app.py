@@ -338,6 +338,18 @@ class TelegramForwarder:
         # ponytail: one account is serialized; add per-source locks only if throughput needs it.
         self.lock = asyncio.Lock()
 
+    async def _ensure_connected(self) -> None:
+        # Call only under self.lock, before starting an operation. Never retry an
+        # operation here: a failed forward may already have reached Telegram.
+        if self.client.is_connected():
+            return
+        logger.warning("Telegram 已断开，正在使用现有 Session 重新连接。")
+        await self.client.connect()
+        if not await self.client.is_user_authorized():
+            await self.client.disconnect()
+            raise RuntimeError("Telegram session is not authorized; run: telegram-worker login")
+        logger.info("Telegram 连接已恢复。")
+
     @staticmethod
     def _request_signature(request: Any) -> tuple:
         ignored = {"dry_run", "request_id", "reuse_request_id", "force_resend"}
@@ -741,6 +753,7 @@ class TelegramForwarder:
             cached = self._cached_result(request.request_id, operation)
             if cached:
                 return cached
+            await self._ensure_connected()
             prepared = self._reusable_selection(request, "BACKFILL")
             if prepared is not None and not request.dry_run:
                 return await self._send_prepared_selection(request, prepared)
@@ -1106,6 +1119,7 @@ class TelegramForwarder:
             cached = self._cached_result(request.request_id, operation)
             if cached:
                 return cached
+            await self._ensure_connected()
             prepared = self._reusable_selection(request, "FOLLOW")
             if prepared is not None and not request.dry_run:
                 return await self._send_prepared_selection(request, prepared)
@@ -1381,6 +1395,7 @@ class TelegramForwarder:
 
     async def resolve_source(self, request: ResolveSourceRequest) -> dict:
         async with self.lock:
+            await self._ensure_connected()
             try:
                 source = await self.client.get_entity(request.source)
             except ValueError:
@@ -1400,6 +1415,7 @@ class TelegramForwarder:
 
     async def reconcile_target(self, request: ReconcileTargetRequest) -> dict:
         async with self.lock:
+            await self._ensure_connected()
             target = await self.client.get_entity(request.target)
             return await self._reconcile_target_entity(target, request.max_messages)
 
@@ -1552,13 +1568,19 @@ def build_app(config: Config, client: TelegramClient) -> web.Application:
     forwarder = TelegramForwarder(client, StateStore(config.state_path))
 
     async def health(_: web.Request) -> web.Response:
+        connected = client.is_connected()
+        authorized = await client.is_user_authorized() if connected else None
+        connected = client.is_connected()
+        status = "disconnected" if not connected else "ok" if authorized else "unauthorized"
         return web.json_response(
             {
-                "status": "ok",
-                "authorized": await client.is_user_authorized(),
+                "status": status,
+                "connected": connected,
+                "authorized": authorized,
                 "workerVersion": WORKER_VERSION,
                 "stateWritable": os.access(config.state_path.parent, os.W_OK),
-            }
+            },
+            status=200 if status == "ok" else 503,
         )
 
     async def resolve_source(request: web.Request) -> web.Response:
