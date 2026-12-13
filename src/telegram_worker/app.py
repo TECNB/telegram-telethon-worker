@@ -518,14 +518,13 @@ class TelegramForwarder:
         result["mediaFiles"] = [
             {
                 "messageId": message.id,
-                "filename": media_filename(message),
+                "filename": media_filename(message) or "",
                 "size": getattr(message.document, "size", 0),
                 "caption": resource.caption,
             }
             for message in resource.messages
             if message.id in sent_source_ids
             and video_duration(message) is not None
-            and media_filename(message)
         ]
         return result
 
@@ -880,6 +879,8 @@ class TelegramForwarder:
                 reverse=True,
             )
             selected = ranked[:request.top_resources]
+            # The actual Top-N cutoff belongs to this selection, including preview reuse.
+            cutoff = min((rate for _, rate in selected if rate > 0), default=None)
             self._update_progress(
                 request.request_id,
                 eligibleResourceCount=len(ranked),
@@ -894,6 +895,7 @@ class TelegramForwarder:
                     resource,
                     rate_request,
                     rank=index,
+                    threshold=cutoff,
                     status=status,
                 )
                 detail.update(
@@ -927,6 +929,7 @@ class TelegramForwarder:
                 "eligibleResourceCount": len(ranked),
                 "selectedResourceCount": len(selected),
                 "duplicateResourceCount": duplicate_resource_count,
+                "threshold": cutoff,
                 "selectedResources": preview,
                 "nextBackfillBeforeMessageId": next_before_id,
                 "telegramDataAsOf": datetime.now(timezone.utc).isoformat(),
@@ -992,6 +995,7 @@ class TelegramForwarder:
                         resource,
                         rate_request,
                         rank=index,
+                        threshold=cutoff,
                         status=status,
                         send_result=send_result,
                     )

@@ -268,6 +268,9 @@ class ForwarderTest(unittest.IsolatedAsyncioTestCase):
                     request_id="expanded",
                 )
             )
+            self.assertEqual(first["selectedResources"][0]["threshold"], 0.03)
+            self.assertEqual(first["selectedResources"][0]["mediaFiles"][0]["messageId"], 3)
+            self.assertEqual(expanded["selectedResources"][1]["threshold"], 0.02)
             calls_before_force = list(client.forwarded)
             forced = await forwarder.backfill(
                 BackfillRequest(
