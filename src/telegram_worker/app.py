@@ -526,6 +526,10 @@ class TelegramForwarder:
             if message.id in sent_source_ids
             and video_duration(message) is not None
         ]
+        # The scoring message may be a caption or a duplicate. Only a newly
+        # forwarded video can anchor the main library version.
+        main = max(result["mediaFiles"], key=lambda file: file["size"] or 0, default=None)
+        result["mainMediaMessageId"] = main["messageId"] if main else None
         return result
 
     async def _send_resource_groups(

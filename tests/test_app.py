@@ -191,6 +191,7 @@ class WorkerTest(unittest.TestCase):
                     {"status": "DUPLICATE", "sourceMessageIds": [2]}],
                     "targetMessageIds": [9001, 9002], "sentMessageCount": 1,
                     "forwardedGroupCount": 1, "duplicateGroupCount": 1})
+        self.assertEqual(result["mainMediaMessageId"], 1)
         self.assertEqual(result["mediaFiles"], [{"messageId": 1, "filename": "part1.mp4",
             "size": 101, "caption": "系列标题\n补充说明"}])
 
